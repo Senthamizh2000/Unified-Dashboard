@@ -51,13 +51,13 @@ const Dashboard = () => {
     fetchDashboardData();
   }, []);
 
-  const fetchDashboardData = async () => {
-    try {
+    const fetchDashboardData = async () => {
+      try {
       setLoading(true);
-      const [tasks, polls] = await Promise.all([
-        tasksService.getTasks(),
-        pollsService.getActivePolls()
-      ]);
+        const [tasks, polls] = await Promise.all([
+          tasksService.getTasks(),
+          pollsService.getActivePolls()
+        ]);
 
       // Mock data for JIRA, Teams, and Outlook
       const mockJira = [
@@ -81,7 +81,7 @@ const Dashboard = () => {
       ];
 
       // Calculate stats
-      const taskStats = {
+        const taskStats = {
         total: tasks.length,
         pending: tasks.filter(t => t.status === TASK_STATUSES.PENDING).length,
         inProgress: tasks.filter(t => t.status === TASK_STATUSES.IN_PROGRESS).length,
@@ -162,12 +162,12 @@ const Dashboard = () => {
         }
       ];
       setActivities(recentActivities);
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      } catch (error) {
+        console.error('Error fetching dashboard data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -470,11 +470,11 @@ const Dashboard = () => {
               <div className="flex flex-col items-start">
                 <span>{tab.name}</span>
                 <span className="text-xs text-gray-400">{tab.stats}</span>
-              </div>
+            </div>
             </button>
           ))}
         </nav>
-      </div>
+        </div>
 
       {/* Tab Content */}
       <div className="mt-6">
@@ -511,7 +511,7 @@ const Dashboard = () => {
       {/* Recent Activity */}
       <div className="mt-8">
         <RecentActivity activities={activities} />
-      </div>
+        </div>
     </div>
   );
 };

@@ -9,6 +9,7 @@ const IntegrationsHub = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
+  const [selectedIntegration, setSelectedIntegration] = useState('all');
 
   useEffect(() => {
     fetchIntegrationsData();
@@ -71,6 +72,32 @@ const IntegrationsHub = () => {
           aiSummary: 'Client meeting preparation with updated presentation and latest metrics.',
           isUnread: false,
           requiresAction: true
+        },
+        {
+          id: 5,
+          type: 'jira',
+          title: 'PROJ-124: UI Bug Fix',
+          sender: 'Sarah Johnson',
+          timestamp: '2024-08-03T22:15:00',
+          content: '@john.doe There\'s a critical UI bug in the login page. Users are unable to access the system. Please prioritize this fix.',
+          priority: 'urgent',
+          mentions: ['John Doe'],
+          aiSummary: 'Critical UI bug in login page preventing user access. Immediate fix required.',
+          isUnread: true,
+          requiresAction: true
+        },
+        {
+          id: 6,
+          type: 'outlook',
+          title: 'Project Budget Approval',
+          sender: 'Mike Chen',
+          timestamp: '2024-08-03T21:30:00',
+          content: '@john.doe @lisa.wang Please review the attached budget proposal for Q4. We need your approval by Friday.',
+          priority: 'high',
+          mentions: ['John Doe', 'Lisa Wang'],
+          aiSummary: 'Q4 budget proposal requires approval by Friday.',
+          isUnread: false,
+          requiresAction: true
         }
       ];
 
@@ -127,37 +154,18 @@ const IntegrationsHub = () => {
   };
 
   const getIntegrationStats = () => {
-    const teams = integrations.filter(item => item.type === 'teams');
-    const outlook = integrations.filter(item => item.type === 'outlook');
-    const jira = integrations.filter(item => item.type === 'jira');
-
-    return {
-      teams: teams.length,
-      outlook: outlook.length,
-      jira: jira.length
-    };
+    const teams = integrations.filter(item => item.type === 'teams').length;
+    const outlook = integrations.filter(item => item.type === 'outlook').length;
+    const jira = integrations.filter(item => item.type === 'jira').length;
+    
+    return { teams, outlook, jira };
   };
 
   const getIntegrationStatus = () => {
     return [
-      {
-        name: 'Microsoft Teams',
-        status: 'connected',
-        lastSync: '5m ago',
-        icon: '💬'
-      },
-      {
-        name: 'Outlook',
-        status: 'connected',
-        lastSync: '2m ago',
-        icon: '📧'
-      },
-      {
-        name: 'JIRA',
-        status: 'connected',
-        lastSync: '1m ago',
-        icon: '🎫'
-      }
+      { name: 'Microsoft Teams', status: 'connected', lastSync: '2 minutes ago' },
+      { name: 'Outlook', status: 'connected', lastSync: '5 minutes ago' },
+      { name: 'JIRA', status: 'connected', lastSync: '1 minute ago' }
     ];
   };
 
@@ -166,7 +174,7 @@ const IntegrationsHub = () => {
       case 'teams': return '💬';
       case 'outlook': return '📧';
       case 'jira': return '🎫';
-      default: return '📝';
+      default: return '📢';
     }
   };
 
@@ -182,27 +190,34 @@ const IntegrationsHub = () => {
 
   const formatTimestamp = (timestamp) => {
     const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    const now = new Date();
+    const diffInMinutes = Math.floor((now - date) / (1000 * 60));
+    
+    if (diffInMinutes < 1) return 'Just now';
+    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
+    return date.toLocaleDateString();
   };
 
+  // Filter integrations based on search, filter, and selected integration
   const filteredIntegrations = integrations.filter(item => {
     const matchesSearch = !searchTerm || 
       item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.sender.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesFilter = filter === 'all' || 
+
+    const matchesFilter = 
+      filter === 'all' ||
       (filter === 'unread' && item.isUnread) ||
       (filter === 'high_priority' && (item.priority === 'high' || item.priority === 'urgent')) ||
       (filter === 'mentions' && item.mentions.length > 0) ||
       (filter === 'action_required' && item.requiresAction);
 
-    return matchesSearch && matchesFilter;
+    const matchesIntegration = 
+      selectedIntegration === 'all' || 
+      item.type === selectedIntegration;
+
+    return matchesSearch && matchesFilter && matchesIntegration;
   });
 
   const sortedIntegrations = [...filteredIntegrations].sort((a, b) => {
@@ -235,7 +250,14 @@ const IntegrationsHub = () => {
             Integrations
           </h3>
           <div className="space-y-2">
-            <button className="w-full flex items-center justify-between p-3 bg-blue-50 text-blue-700 rounded-lg">
+            <button 
+              onClick={() => setSelectedIntegration(selectedIntegration === 'teams' ? 'all' : 'teams')}
+              className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors ${
+                selectedIntegration === 'teams' 
+                  ? 'bg-blue-50 text-blue-700' 
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
               <div className="flex items-center">
                 <span className="text-lg mr-3">💬</span>
                 <span className="font-medium">Teams</span>
@@ -245,7 +267,14 @@ const IntegrationsHub = () => {
               </span>
             </button>
             
-            <button className="w-full flex items-center justify-between p-3 text-gray-600 hover:bg-gray-50 rounded-lg">
+            <button 
+              onClick={() => setSelectedIntegration(selectedIntegration === 'outlook' ? 'all' : 'outlook')}
+              className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors ${
+                selectedIntegration === 'outlook' 
+                  ? 'bg-blue-50 text-blue-700' 
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
               <div className="flex items-center">
                 <span className="text-lg mr-3">📧</span>
                 <span className="font-medium">Outlook</span>
@@ -255,7 +284,14 @@ const IntegrationsHub = () => {
               </span>
             </button>
             
-            <button className="w-full flex items-center justify-between p-3 text-gray-600 hover:bg-gray-50 rounded-lg">
+            <button 
+              onClick={() => setSelectedIntegration(selectedIntegration === 'jira' ? 'all' : 'jira')}
+              className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors ${
+                selectedIntegration === 'jira' 
+                  ? 'bg-blue-50 text-blue-700' 
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
               <div className="flex items-center">
                 <span className="text-lg mr-3">🎫</span>
                 <span className="font-medium">JIRA</span>

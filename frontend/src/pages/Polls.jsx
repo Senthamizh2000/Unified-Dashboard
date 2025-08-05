@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
 import { pollsService } from '../services/polls';
 import PollList from '../components/polls/PollList';
 import PollForm from '../components/polls/PollForm';
 
 const Polls = () => {
   const { isManager } = useAuth();
+  const { addNotification } = useNotifications();
   const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -34,6 +36,16 @@ const Polls = () => {
       await pollsService.createPoll(pollData);
       setShowCreateForm(false);
       fetchPolls();
+      
+      // Add notification for new poll
+      addNotification({
+        type: 'poll',
+        title: 'New poll created',
+        message: `Poll "${pollData.question}" has been created and is now active`,
+        source: 'polls',
+        sourceId: `poll-${Date.now()}`
+      });
+      
       alert('Poll created successfully!');
     } catch (error) {
       console.error('Error creating poll:', error);
@@ -45,6 +57,19 @@ const Polls = () => {
     try {
       await pollsService.vote(pollId, optionId);
       fetchPolls();
+      
+      // Find the poll to get its question
+      const poll = polls.find(p => p.id === pollId);
+      if (poll) {
+        // Add notification for vote
+        addNotification({
+          type: 'poll',
+          title: 'Vote submitted',
+          message: `Your vote has been recorded for poll "${poll.question}"`,
+          source: 'polls',
+          sourceId: `poll-${pollId}`
+        });
+      }
     } catch (error) {
       console.error('Error voting:', error);
     }
@@ -53,8 +78,20 @@ const Polls = () => {
   const handleClosePoll = async (pollId) => {
     if (window.confirm('Are you sure you want to close this poll?')) {
       try {
+        const poll = polls.find(p => p.id === pollId);
         await pollsService.closePoll(pollId);
         fetchPolls();
+        
+        if (poll) {
+          // Add notification for poll closure
+          addNotification({
+            type: 'poll',
+            title: 'Poll closed',
+            message: `Poll "${poll.question}" has been closed`,
+            source: 'polls',
+            sourceId: `poll-${pollId}`
+          });
+        }
       } catch (error) {
         console.error('Error closing poll:', error);
       }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
 import { useNavigate } from 'react-router-dom';
 import { tasksService } from '../services/tasks';
 import TaskList from '../components/tasks/TaskList';
@@ -8,6 +9,7 @@ import { TASK_STATUSES } from '../utils/constants';
 
 const Tasks = () => {
   const { isManager } = useAuth();
+  const { addNotification } = useNotifications();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +44,16 @@ const Tasks = () => {
       await tasksService.createTask(taskData);
       setShowCreateForm(false);
       fetchTasks();
+      
+      // Add notification for new task
+      addNotification({
+        type: 'task',
+        title: 'New task created',
+        message: `Task "${taskData.title}" has been created and assigned to ${taskData.assignee || 'Unassigned'}`,
+        source: 'tasks',
+        sourceId: `task-${Date.now()}`
+      });
+      
       alert('Task created successfully!');
     } catch (error) {
       console.error('Error creating task:', error);
@@ -53,6 +65,19 @@ const Tasks = () => {
     try {
       await tasksService.updateTaskStatus(taskId, status);
       fetchTasks();
+      
+      // Find the task to get its title
+      const task = tasks.find(t => t.id === taskId);
+      if (task) {
+        // Add notification for status update
+        addNotification({
+          type: 'task',
+          title: 'Task status updated',
+          message: `Task "${task.title}" has been marked as ${status.replace('_', ' ').toLowerCase()}`,
+          source: 'tasks',
+          sourceId: `task-${taskId}`
+        });
+      }
     } catch (error) {
       console.error('Error updating task status:', error);
     }
@@ -61,8 +86,20 @@ const Tasks = () => {
   const handleDeleteTask = async (taskId) => {
     if (window.confirm('Are you sure you want to delete this task?')) {
       try {
+        const task = tasks.find(t => t.id === taskId);
         await tasksService.deleteTask(taskId);
         fetchTasks();
+        
+        if (task) {
+          // Add notification for task deletion
+          addNotification({
+            type: 'task',
+            title: 'Task deleted',
+            message: `Task "${task.title}" has been deleted`,
+            source: 'tasks',
+            sourceId: `task-${taskId}`
+          });
+        }
       } catch (error) {
         console.error('Error deleting task:', error);
       }
@@ -155,15 +192,15 @@ const Tasks = () => {
               <span>View Analytics</span>
             </button>
           )}
-          {isManager && (
-            <button
-              onClick={() => setShowCreateForm(true)}
+        {isManager && (
+          <button
+            onClick={() => setShowCreateForm(true)}
               className="btn btn-primary flex items-center space-x-2"
-            >
+          >
               <span>+</span>
               <span>New Task</span>
-            </button>
-          )}
+          </button>
+        )}
         </div>
       </div>
 
@@ -381,8 +418,8 @@ const Tasks = () => {
 
         {/* Status Tabs */}
         <div className="flex space-x-1">
-          <button
-            onClick={() => setFilter('all')}
+        <button
+          onClick={() => setFilter('all')}
             className={`px-4 py-2 rounded-lg text-sm font-medium ${
               filter === 'all' ? 'bg-gray-200 text-gray-900' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
@@ -404,7 +441,7 @@ const Tasks = () => {
             }`}
           >
             Urgent ({tasks.filter(t => t.priority === 'URGENT' && t.status !== TASK_STATUSES.COMPLETED).length})
-          </button>
+        </button>
           <button
             onClick={() => setFilter(TASK_STATUSES.COMPLETED)}
             className={`px-4 py-2 rounded-lg text-sm font-medium ${
@@ -483,15 +520,22 @@ const Tasks = () => {
                     {task.category || 'General'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                      task.status === TASK_STATUSES.COMPLETED ? 'bg-green-100 text-green-800' :
-                      task.status === TASK_STATUSES.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
-                      'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {task.status === TASK_STATUSES.COMPLETED ? '✅ Completed' :
-                       task.status === TASK_STATUSES.IN_PROGRESS ? '▶️ In Progress' :
-                       '⏳ Pending'}
-                    </span>
+                    <div className="relative">
+                      <select
+                        value={task.status}
+                        onChange={(e) => handleUpdateStatus(task.id, e.target.value)}
+                        className={`px-2 py-1 text-xs font-medium rounded-full border-0 focus:ring-2 focus:ring-blue-500 ${
+                          task.status === TASK_STATUSES.COMPLETED ? 'bg-green-100 text-green-800' :
+                          task.status === TASK_STATUSES.IN_PROGRESS ? 'bg-blue-100 text-blue-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }`}
+                      >
+                        <option value={TASK_STATUSES.PENDING}>⏳ Pending</option>
+                        <option value={TASK_STATUSES.IN_PROGRESS}>▶️ In Progress</option>
+                        <option value={TASK_STATUSES.COMPLETED}>✅ Completed</option>
+                        <option value={TASK_STATUSES.CANCELLED}>❌ Cancelled</option>
+                      </select>
+                    </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${
